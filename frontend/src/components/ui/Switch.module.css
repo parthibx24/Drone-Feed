@@ -18,7 +18,9 @@
   height: 22px;
   border-radius: 50%;
   background: var(--color-text-subtle);
-  transition: transform 0.15s, background-color 0.15s;
+  transition:
+    transform 0.2s var(--ease-out),
+    background-color 0.15s;
 }
 
 .on {
@@ -27,7 +29,7 @@
 }
 
 .on .knob {
-  background: var(--color-page);
+  background: var(--color-accent-ink);
   transform: translateX(22px);
 }
 

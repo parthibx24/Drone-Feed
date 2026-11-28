@@ -6,21 +6,25 @@
   width: 48px;
   height: 48px;
   border: 1px solid;
-  transition: filter 0.12s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s;
 }
 
 .button:hover:not(:disabled) {
-  filter: brightness(1.35);
+  border-color: var(--color-border-control-strong);
+  background: var(--color-tile);
 }
 
 .active {
-  filter: brightness(1.7);
+  border-color: var(--color-accent);
+  background: var(--color-accent-soft);
 }
 
 .control {
   border-color: var(--color-border-button);
   border-radius: var(--radius-button);
-  background: var(--color-panel);
+  background: var(--color-card);
 }
 
 .tile {

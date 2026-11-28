@@ -6,14 +6,18 @@
   gap: 8px;
   border: 1px solid var(--color-border-button);
   border-radius: var(--radius-button);
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
   touch-action: manipulation;
-  transition: filter 0.12s;
+  transition:
+    background-color 0.15s,
+    border-color 0.15s,
+    color 0.15s,
+    transform 0.12s var(--ease-out);
 }
 
-.button:hover:not(:disabled) {
-  filter: brightness(1.2);
+.button:active:not(:disabled) {
+  transform: scale(0.98);
 }
 
 .md {
@@ -31,23 +35,49 @@
 .primary {
   border-color: transparent;
   background: var(--color-accent);
-  color: var(--color-page);
+  color: var(--color-accent-ink);
+  font-weight: 600;
+}
+
+.primary:hover:not(:disabled) {
+  background: #8cc5ff;
+}
+
+.primary:disabled {
+  border-color: var(--color-border-button);
+  background: var(--color-card);
+  color: var(--color-text-muted);
 }
 
 .secondary {
+  background: var(--color-card);
+}
+
+.secondary:hover:not(:disabled) {
+  border-color: var(--color-border-control-strong);
   background: var(--color-tile);
 }
 
 .danger {
-  border-color: rgba(248, 113, 113, 0.5);
-  background: rgba(248, 113, 113, 0.14);
+  border-color: rgba(255, 107, 107, 0.35);
+  background: var(--color-danger-soft);
   color: var(--color-danger);
+}
+
+.danger:hover:not(:disabled) {
+  border-color: rgba(255, 107, 107, 0.6);
+  background: rgba(255, 107, 107, 0.18);
 }
 
 .ghost {
   border-color: transparent;
   background: transparent;
   color: var(--color-text-subtle);
+}
+
+.ghost:hover:not(:disabled) {
+  background: var(--color-pill);
+  color: var(--color-text);
 }
 
 .spinner {

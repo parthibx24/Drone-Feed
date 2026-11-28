@@ -8,18 +8,23 @@
   min-width: 52px;
   height: 32px;
   padding: 0 10px;
-  border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-button);
-  background: var(--color-page);
-  color: var(--color-text);
+  border: 1px solid var(--color-border-button);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--color-text-subtle);
   font: inherit;
   font-size: 14px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s,
+    color 0.15s;
 }
 
 .chip:hover:not(:disabled) {
-  border-color: var(--color-accent);
+  border-color: var(--color-border-control-strong);
+  color: var(--color-text);
 }
 
 .chip:focus-visible {
@@ -27,10 +32,12 @@
   outline-offset: 1px;
 }
 
-.selected {
+.selected,
+.selected:hover:not(:disabled) {
   border-color: var(--color-accent);
-  background: var(--color-panel);
-  font-weight: 600;
+  background: var(--color-accent-soft);
+  color: var(--color-text);
+  font-weight: 500;
 }
 
 .chip:disabled {

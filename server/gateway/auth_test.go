@@ -258,3 +258,15 @@ func TestCameraDiscovery(t *testing.T) {
 		t.Fatalf("rtsp ingest url: %s", s[0].URL)
 	}
 }
+
+func TestCameraGuessWhenGo2RTCCantBeAsked(t *testing.T) {
+	arducopter := &Drone{cfg: DroneConfig{StreamPrefix: "star9"}}
+	if got := defaultStreams(arducopter); len(got) != 2 || got[0] != "star9_camera" || got[1] != "star9_thermal" {
+		t.Fatalf("ArduCopter guess: %v", got)
+	}
+	// A DJI aircraft sends one stream that follows the lens chosen on the controller.
+	dji := &Drone{cfg: DroneConfig{StreamPrefix: "mavic3t2", Bridge: &BridgeConfig{API: "http://bridge"}}}
+	if got := defaultStreams(dji); len(got) != 1 || got[0] != "mavic3t2_camera" {
+		t.Fatalf("DJI guess: %v", got)
+	}
+}

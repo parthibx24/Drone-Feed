@@ -29,15 +29,17 @@ func (g *Gateway) discoverStreams(ctx context.Context, prefix string) []string {
 	}
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
-		g.log.Debug("go2rtc discovery failed", "err", err)
+		g.log.Warn("go2rtc stream list failed; guessing the stream names", "url", base+"/api/streams", "err", err)
 		return nil
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
+		g.log.Warn("go2rtc stream list failed; guessing the stream names", "url", base+"/api/streams", "status", resp.StatusCode)
 		return nil
 	}
 	var streams map[string]json.RawMessage
-	if json.NewDecoder(resp.Body).Decode(&streams) != nil {
+	if err := json.NewDecoder(resp.Body).Decode(&streams); err != nil {
+		g.log.Warn("go2rtc stream list unreadable; guessing the stream names", "err", err)
 		return nil
 	}
 	var out []string
@@ -50,7 +52,15 @@ func (g *Gateway) discoverStreams(ctx context.Context, prefix string) []string {
 	return out
 }
 
-func defaultStreams(prefix string) []string { return []string{prefix + "_camera", prefix + "_thermal"} }
+// defaultStreams is the guess when go2rtc can't be asked: a camera and a
+// thermal stream, except for a DJI aircraft, which sends one stream that
+// follows the lens chosen on the controller (wide, zoom or thermal).
+func defaultStreams(d *Drone) []string {
+	if d.profile() == ProfileDJI {
+		return []string{d.cfg.StreamPrefix + "_camera"}
+	}
+	return []string{d.cfg.StreamPrefix + "_camera", d.cfg.StreamPrefix + "_thermal"}
+}
 
 // streamSources builds recorder ingest URLs for the configured ingest mode.
 func (g *Gateway) streamSources(names []string) []recorder.Stream {
@@ -79,7 +89,7 @@ func (g *Gateway) mediaRoutes(mux *http.ServeMux) {
 		streams := g.discoverStreams(r.Context(), d.cfg.StreamPrefix)
 		discovered := len(streams) > 0
 		if !discovered {
-			streams = defaultStreams(d.cfg.StreamPrefix)
+			streams = defaultStreams(d)
 		}
 		writeJSON(w, 200, map[string]any{
 			"go2rtc_url": g.cfg.Go2RTC.PublicURL, "stream_prefix": d.cfg.StreamPrefix,
@@ -91,7 +101,7 @@ func (g *Gateway) mediaRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /api/v1/drones/{id}/recording/start", g.route(O, func(w http.ResponseWriter, r *http.Request, d *Drone) {
 		names := g.discoverStreams(r.Context(), d.cfg.StreamPrefix)
 		if len(names) == 0 {
-			names = defaultStreams(d.cfg.StreamPrefix)
+			names = defaultStreams(d)
 		}
 		res, err := g.rec.Start(d.cfg.StreamPrefix, g.streamSources(names))
 		if err != nil {

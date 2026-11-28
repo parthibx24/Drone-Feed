@@ -175,7 +175,7 @@ func (h *aiHub) streamsFor(ctx context.Context, d *Drone) []string {
 	}
 	names := h.g.discoverStreams(ctx, d.cfg.StreamPrefix)
 	if len(names) == 0 {
-		names = defaultStreams(d.cfg.StreamPrefix)
+		names = defaultStreams(d)
 	}
 	h.mu.Lock()
 	h.streamCache[d.cfg.ID] = cachedStreams{names: names, at: time.Now()}

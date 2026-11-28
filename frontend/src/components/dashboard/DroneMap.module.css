@@ -12,8 +12,8 @@
 }
 
 .map :global(.leaflet-control-attribution) {
-  background: rgba(9, 12, 8, 0.6);
-  color: var(--color-text-subtle);
+  background: var(--color-scrim);
+  color: var(--color-text-muted);
   font-size: 9px;
 }
 
@@ -49,11 +49,17 @@
   height: 36px;
   padding: 0 14px;
   border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-button);
-  background: var(--color-page);
+  border-radius: 999px;
+  background: var(--color-scrim-strong);
+  backdrop-filter: blur(10px);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   touch-action: manipulation;
+  transition: border-color 0.15s;
+}
+
+.gotoButton:hover {
+  border-color: var(--color-border-control-strong);
 }
 
 .gotoActive {

@@ -3,12 +3,13 @@
   height: 64px;
   gap: 10px;
   padding: 0 20px;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 500;
 }
 
 .label {
   width: 30px;
+  color: var(--color-text-muted);
 }
 
 .value {

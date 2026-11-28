@@ -6,23 +6,36 @@
 .button {
   width: 140px;
   height: 48px;
-  border: 1px solid var(--color-border-button);
+  border: 1px solid transparent;
   border-radius: var(--radius-button);
   background: var(--color-record);
-  font-size: 16px;
-  font-weight: 700;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 600;
   font-variant-numeric: tabular-nums;
   touch-action: manipulation;
+  transition:
+    background-color 0.2s,
+    color 0.2s;
+}
+
+.button:hover:not(:disabled) {
+  background: #ff5e55;
 }
 
 .starting,
-.saving {
-  background: var(--color-panel);
+.saving,
+.starting:hover:not(:disabled),
+.saving:hover:not(:disabled) {
+  border-color: var(--color-border-button);
+  background: var(--color-card);
+  color: var(--color-text-subtle);
 }
 
-.waiting {
+.waiting,
+.waiting:hover:not(:disabled) {
   background: var(--color-warning);
-  color: var(--color-page);
+  color: #2a1c00;
 }
 
 .recording {

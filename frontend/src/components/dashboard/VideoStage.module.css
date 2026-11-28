@@ -47,11 +47,12 @@
   height: 40px;
   padding: 0 6px 0 14px;
   transform: translateX(-50%);
-  border: 1px solid rgba(255, 59, 59, 0.6);
-  border-radius: var(--radius-panel);
-  background: rgba(9, 12, 8, 0.78);
+  border: 1px solid rgba(255, 107, 107, 0.45);
+  border-radius: 999px;
+  background: var(--color-scrim-strong);
+  backdrop-filter: blur(10px);
   font-size: 14px;
-  font-weight: 600;
+  font-weight: 500;
   white-space: nowrap;
 }
 
@@ -59,16 +60,17 @@
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: #ff3b3b;
+  background: var(--color-danger);
+  box-shadow: 0 0 0 3px var(--color-danger-soft);
 }
 
 .followStop {
   height: 30px;
   padding: 0 12px;
   border: 1px solid var(--color-border-button);
-  border-radius: var(--radius-panel);
+  border-radius: 999px;
   background: var(--color-tile);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
   touch-action: manipulation;
 }

@@ -1,43 +1,64 @@
 .section {
-  padding: 30px 24px 36px;
+  padding: 30px 24px 28px;
   border-bottom: 1px solid var(--color-divider);
 }
 
 .title {
-  margin-left: 6px;
+  margin-left: 2px;
 }
 
+/* An instrument readout: hairline grid, no boxes, large steady numerals. */
 .grid {
   display: grid;
-  grid-template-columns: repeat(2, 221px);
-  gap: 14px;
-  margin-top: 30px;
+  grid-template-columns: repeat(2, 1fr);
+  margin-top: 26px;
 }
 
 .card {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 12px;
-  height: 87px;
-  padding: 0 23px;
+  gap: 13px;
+  height: 84px;
+  padding: 0 4px;
   overflow: hidden;
-  border: 1px solid var(--color-border-card);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
+  border-top: 1px solid var(--color-divider);
+}
+
+.card:nth-child(odd) {
+  padding-right: 20px;
+  border-right: 1px solid var(--color-divider);
+}
+
+.card:nth-child(even) {
+  padding-left: 22px;
 }
 
 .label {
   height: 10px;
   color: var(--color-text-muted);
-  font-size: 14px;
+  font-size: 13px;
+  font-weight: 500;
   text-box: trim-both cap alphabetic;
 }
 
 .value {
-  height: 17px;
+  height: 19px;
   font-size: 24px;
-  font-weight: 600;
+  font-weight: 500;
+  letter-spacing: -0.02em;
   white-space: nowrap;
   text-box: trim-both cap alphabetic;
+}
+
+.unit {
+  margin-left: 3px;
+  color: var(--color-text-muted);
+  font-size: 14px;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
+.empty {
+  color: var(--color-text-muted);
 }

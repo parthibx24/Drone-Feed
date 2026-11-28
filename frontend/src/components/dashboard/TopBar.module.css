@@ -32,22 +32,33 @@
 
 .nav {
   display: flex;
-  gap: 6px;
-  padding: 3px;
-  border-radius: var(--radius-panel);
-  background: var(--color-pill);
+  align-self: stretch;
+  gap: 4px;
 }
 
 .tab {
+  position: relative;
   display: flex;
   align-items: center;
-  height: 35px;
-  padding: 0 18px;
-  border: 1px solid transparent;
-  border-radius: var(--radius-panel);
-  color: var(--color-text-subtle);
+  padding: 0 14px;
+  color: var(--color-text-muted);
   font-size: 15px;
+  font-weight: 500;
   text-decoration: none;
+  transition: color 0.15s;
+}
+
+.tab::after {
+  content: "";
+  position: absolute;
+  right: 14px;
+  bottom: 2px;
+  left: 14px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-accent);
+  transform: scaleX(0);
+  transition: transform 0.25s var(--ease-out);
 }
 
 .tab:hover {
@@ -55,40 +66,63 @@
 }
 
 .tabActive {
-  border-color: var(--color-border-button);
-  background: var(--color-panel);
   color: var(--color-text);
+}
+
+.tabActive::after {
+  transform: scaleX(1);
 }
 
 .links {
   display: flex;
-  gap: 8px;
+  align-items: center;
+  gap: 18px;
+  height: 41px;
   margin-left: auto;
+  padding: 0 18px;
+  border: 1px solid var(--color-border-card);
+  border-radius: 999px;
+}
+
+.links:empty {
+  border: none;
 }
 
 .link {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 41px;
-  padding: 0 16px;
-  border-radius: var(--radius-panel);
-  background: var(--color-pill);
-  font-size: 15px;
+  color: var(--color-text-subtle);
+  font-size: 14px;
+}
+
+.link[data-state="bad"] {
+  color: var(--color-danger);
+}
+
+.state {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
 .ok {
   background: var(--color-success);
+  box-shadow: 0 0 0 3px var(--color-success-soft);
 }
 
 .bad {
   background: var(--color-danger);
+  box-shadow: 0 0 0 3px var(--color-danger-soft);
 }
 
 .checking {
@@ -112,10 +146,16 @@
   min-width: 195px;
   height: 41px;
   margin-right: 1px;
-  padding: 0 14px 0 5px;
-  border-radius: var(--radius-panel);
-  background: var(--color-pill);
+  padding: 0 12px 0 5px;
+  border: 1px solid var(--color-border-card);
+  border-radius: 999px;
+  background: var(--color-panel);
   touch-action: manipulation;
+  transition: border-color 0.15s;
+}
+
+.account:hover {
+  border-color: var(--color-border-control-strong);
 }
 
 .avatar {
@@ -128,6 +168,10 @@
   background: var(--color-avatar);
 }
 
+.avatar .badge {
+  opacity: 0.85;
+}
+
 .badge {
   display: block;
   width: 17px;
@@ -135,15 +179,17 @@
 }
 
 .droneName {
-  margin: 0 12px 0 6px;
+  margin: 0 12px 0 10px;
   font-size: 15px;
+  font-weight: 500;
 }
 
 .arrow {
   display: block;
-  width: 23px;
-  height: 23px;
+  width: 20px;
+  height: 20px;
   margin-left: auto;
+  opacity: 0.6;
 }
 
 .menu {
@@ -155,10 +201,18 @@
   flex-direction: column;
   min-width: 240px;
   padding: 8px;
-  border: 1px solid var(--color-border-card);
-  border-radius: var(--radius-card);
-  background: var(--color-panel);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
+  border: 1px solid var(--color-border-button);
+  border-radius: var(--radius-control);
+  background: var(--color-card);
+  box-shadow: var(--shadow-pop);
+  animation: pop 0.18s var(--ease-out);
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
 }
 
 .menuUser {
@@ -174,11 +228,11 @@
 
 .role {
   padding: 3px 9px;
-  border-radius: var(--radius-panel);
-  background: var(--color-pill);
+  border-radius: 999px;
+  background: var(--color-accent-soft);
   color: var(--color-accent);
   font-size: 12px;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
 .menuItem {

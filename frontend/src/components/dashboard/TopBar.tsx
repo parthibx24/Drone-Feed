@@ -18,6 +18,9 @@ export interface NavItem {
   end?: boolean;
 }
 
+/** Spoken with each link, so its state is not told by colour alone. */
+const STATE_WORDS: Record<LinkState, string> = { ok: "connected", bad: "offline", checking: "connecting" };
+
 interface TopBarProps {
   /** Drone name, or a page title such as "Fleet". */
   title: string;
@@ -64,9 +67,10 @@ export function TopBar({ title, links = [], nav = [] }: TopBarProps) {
 
       <div className={styles.links}>
         {links.map((link) => (
-          <div key={link.label} className={styles.link}>
-            <span className={`${styles.dot} ${styles[link.state]}`} />
+          <div key={link.label} className={styles.link} data-state={link.state}>
+            <span className={`${styles.dot} ${styles[link.state]}`} aria-hidden />
             {link.label}
+            <span className={styles.state}>{STATE_WORDS[link.state]}</span>
           </div>
         ))}
       </div>

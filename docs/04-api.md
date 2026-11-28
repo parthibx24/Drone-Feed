@@ -253,7 +253,7 @@ Each command is audited with its kind (`msg="aircraft command" kind=...`) as wel
 
 | Method | Path | Role | Notes |
 |---|---|---|---|
-| GET | `/drones/{id}/cameras` | V | `{go2rtc_url, stream_prefix, streams[], discovered}`. Streams are go2rtc's `<prefix>_*`, falling back to `<prefix>_camera` and `<prefix>_thermal`. |
+| GET | `/drones/{id}/cameras` | V | `{go2rtc_url, stream_prefix, streams[], discovered}`. Streams are go2rtc's `<prefix>_*`. If go2rtc can't be asked (logged as a warning), the gateway guesses `<prefix>_camera` and `<prefix>_thermal`, or only `<prefix>_camera` for a DJI aircraft, whose one stream follows the lens chosen on the controller. |
 | POST | `/drones/{id}/recording/start` | O | Waits for frames from every stream, then records them all into one MKV without re-encoding. Once stopped, the MKV is copied (no re-encoding) into an MP4 with its index at the front, and removed once the copy is checked: the listing then shows the `.mp4`, and a link to the `.mkv` still finds it. |
 | POST | `/drones/{id}/recording/stop` | O | Finalises the file. Returns duration, size and metadata. |
 | GET | `/drones/{id}/recording` | V | This drone's recording state |

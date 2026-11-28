@@ -158,13 +158,16 @@ export function VideoStage({
             onChange={(value) => value !== source && onCameraSource(value as CameraSource)}
             disabled={!canOperate}
           />
-        ) : (
+        ) : feeds.length > 1 ? (
           <SegmentedControl
             ariaLabel="Camera"
             options={feeds.map((feed) => ({ value: feed.stream, label: feed.label }))}
             value={mainStream ?? ""}
             onChange={setSelected}
           />
+        ) : (
+          // One feed: nothing to choose. The space keeps the status chips centred.
+          <span className={styles.switchSpace} />
         )}
         <FlightStatusChips telemetry={telemetry} />
         <div className={styles.recordControls}>

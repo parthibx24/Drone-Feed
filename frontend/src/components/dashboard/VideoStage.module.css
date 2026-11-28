@@ -25,6 +25,10 @@
   gap: 8px;
 }
 
+.switchSpace {
+  width: 309px;
+}
+
 .recordControls {
   display: flex;
   gap: 8px;

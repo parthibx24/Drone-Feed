@@ -4,6 +4,13 @@
 
 It's React 19 + TypeScript, built with Vite, and uses react-router for pages and Leaflet for maps. The visual design comes from the Figma "Drone Dashboard" frame: a fixed 1880 × 1200 canvas that scales with the window through `rem` ([`styles/global.css`](../frontend/src/styles/global.css)). New pages reuse the same tokens and components.
 
+The look is "night instrument" ([`styles/tokens.css`](../frontend/src/styles/tokens.css)), shared with the StarWatch Pilot app:
+
+- **Surfaces:** cool slate surfaces in four steps, separated by hairline borders rather than filled boxes. Panels over the video are translucent and blurred (`--color-scrim`).
+- **Colour:** colour carries meaning only. Sky blue (`--color-accent`) marks what you can act on and what is selected; green, amber and red mark status. A status is never shown by colour alone; each dot comes with a word, spoken to screen readers in the top bar.
+- **Type:** IBM Plex Sans, with tabular figures everywhere so live numbers keep their width. Telemetry is the one large element: a hairline readout with the unit set small after the number.
+- **Radii:** one per level: buttons 8, cards 10, controls 12, panels 16. Chips and pills are fully round.
+
 ## Pages
 
 | URL | Page | What it is for |

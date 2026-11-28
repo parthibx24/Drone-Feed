@@ -14,11 +14,12 @@
 }
 
 .badge {
-  padding: 6px 12px;
-  border-radius: var(--radius-panel);
-  background: var(--color-pill);
+  padding: 5px 12px;
+  border: 1px solid var(--color-border-card);
+  border-radius: 999px;
   color: var(--color-success);
   font-size: 13px;
+  font-weight: 500;
 }
 
 .badgeDirty {
@@ -118,15 +119,23 @@
   background: var(--color-card);
   font-size: 15px;
   cursor: pointer;
+  transition:
+    border-color 0.15s,
+    background-color 0.15s;
 }
 
-.itemSelected {
+.item:hover {
+  border-color: var(--color-border-control);
+}
+
+.itemSelected,
+.itemSelected:hover {
   border-color: var(--color-warning);
 }
 
 .itemActive {
   border-color: var(--color-accent);
-  background: rgba(0, 212, 170, 0.08);
+  background: var(--color-accent-soft);
 }
 
 .num {
@@ -137,8 +146,9 @@
   height: 28px;
   border-radius: 50%;
   background: var(--color-tile);
+  color: var(--color-text-subtle);
   font-size: 13px;
-  font-weight: 700;
+  font-weight: 500;
 }
 
 .desc {
@@ -151,7 +161,7 @@
 .flying {
   color: var(--color-accent);
   font-size: 12px;
-  text-transform: uppercase;
+  font-weight: 500;
 }
 
 .itemActions {
@@ -188,7 +198,8 @@
   align-items: center;
   gap: 12px;
   font-size: 16px;
-  font-weight: 600;
+  font-weight: 500;
+  white-space: nowrap;
 }
 
 .typeSelect {
@@ -241,8 +252,9 @@
   z-index: 500;
   padding: 10px 16px;
   border: 1px solid var(--color-border-control);
-  border-radius: var(--radius-control);
-  background: var(--color-page);
+  border-radius: 999px;
+  background: var(--color-scrim-strong);
+  backdrop-filter: blur(10px);
   font-size: 15px;
-  font-weight: 600;
+  font-weight: 500;
 }

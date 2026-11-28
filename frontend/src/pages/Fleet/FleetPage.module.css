@@ -31,13 +31,15 @@
   display: flex;
   flex-direction: column;
   gap: 22px;
-  padding: 28px;
-  border: 1px solid var(--color-border-card);
-  transition: border-color 0.12s;
+  padding: 26px 28px 24px;
+  transition:
+    border-color 0.2s,
+    background-color 0.2s;
 }
 
 .cardButton:hover .card {
-  border-color: var(--color-accent);
+  border-color: var(--color-border-control-strong);
+  background: var(--color-card);
 }
 
 .cardHeader {
@@ -48,8 +50,9 @@
 }
 
 .name {
-  font-size: 26px;
-  font-weight: 600;
+  font-size: 24px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
 }
 
 .id {
@@ -62,21 +65,24 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 34px;
-  padding: 0 14px;
-  border-radius: var(--radius-panel);
-  background: var(--color-pill);
-  font-size: 14px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-card);
+  border-radius: 999px;
+  color: var(--color-text-subtle);
+  font-size: 13px;
+  font-weight: 500;
 }
 
 .dot {
-  width: 8px;
-  height: 8px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
 }
 
 .online .dot {
   background: var(--color-success);
+  box-shadow: 0 0 0 3px var(--color-success-soft);
 }
 
 .offline {
@@ -93,42 +99,64 @@
 }
 
 .chip {
-  padding: 7px 12px;
-  border: 1px solid var(--color-border-card);
-  border-radius: var(--radius-button);
-  background: var(--color-card);
-  font-size: 14px;
-  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 12px;
+  border: 1px solid var(--color-border-button);
+  border-radius: 999px;
+  color: var(--color-text-subtle);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.03em;
 }
 
 .armed {
-  border-color: rgba(248, 113, 113, 0.5);
+  border-color: rgba(255, 107, 107, 0.4);
   color: var(--color-danger);
 }
 
+.armed::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+/* The same hairline readout as the dashboard's telemetry. */
 .stats {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  padding-top: 20px;
+  border-top: 1px solid var(--color-divider);
 }
 
 .stat {
   display: flex;
   flex-direction: column;
   gap: 10px;
-  padding: 16px;
-  border: 1px solid var(--color-border-card);
-  border-radius: var(--radius-card);
-  background: var(--color-card);
+  padding: 0 18px;
+}
+
+.stat:first-child {
+  padding-left: 0;
+}
+
+.stat + .stat {
+  border-left: 1px solid var(--color-divider);
 }
 
 .statLabel {
   color: var(--color-text-muted);
   font-size: 13px;
+  font-weight: 500;
 }
 
 .statValue {
-  font-size: 20px;
-  font-weight: 600;
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.01em;
   white-space: nowrap;
 }

@@ -78,7 +78,7 @@
   position: absolute;
   border: 1px solid var(--color-border-control);
   border-radius: var(--radius-button);
-  background: rgba(9, 12, 8, 0.82);
+  background: var(--color-scrim-strong);
   color: var(--color-text);
   white-space: nowrap;
   font-variant-numeric: tabular-nums;

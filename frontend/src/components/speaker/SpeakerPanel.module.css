@@ -42,7 +42,7 @@
 
 .live {
   background: var(--color-record);
-  box-shadow: 0 0 0 4px rgba(255, 64, 64, 0.2);
+  box-shadow: 0 0 0 4px rgba(255, 69, 58, 0.22);
 }
 
 .text {
@@ -114,7 +114,7 @@
 
 .talkLabel {
   font-size: 18px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .talkHint {

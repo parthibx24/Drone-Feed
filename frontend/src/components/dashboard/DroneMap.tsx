@@ -9,7 +9,7 @@ import type { Telemetry } from "../../types/drone";
 import { Panel } from "../ui/Panel";
 import styles from "./DroneMap.module.css";
 
-const TRAIL_COLOR = "#00d4aa";
+const TRAIL_COLOR = "#6fb6ff";
 
 const MARKER_HTML = `
   <div class="${styles.marker}">

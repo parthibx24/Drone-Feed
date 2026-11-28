@@ -86,7 +86,7 @@ export function MissionMap(props: MissionMapProps) {
         handlers.current.onMove(index, ll.lat, ll.lng);
       });
     });
-    if (path.length > 1) L.polyline(path, { color: "#00d4aa", weight: 3, opacity: 0.9 }).addTo(group);
+    if (path.length > 1) L.polyline(path, { color: "#6fb6ff", weight: 3, opacity: 0.9 }).addTo(group);
 
     if (!centered.current && path.length > 0) {
       if (path.length > 1) m.fitBounds(L.latLngBounds(path), { padding: [60, 60], maxZoom: 18 });

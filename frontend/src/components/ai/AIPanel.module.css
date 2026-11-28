@@ -52,11 +52,11 @@
   padding: 3px 10px;
   border-radius: var(--radius-panel);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }
 
 .ok {
-  background: rgba(74, 222, 128, 0.14);
+  background: var(--color-success-soft);
   color: var(--color-success);
 }
 
@@ -71,7 +71,7 @@
 }
 
 .bad {
-  background: rgba(248, 113, 113, 0.15);
+  background: var(--color-danger-soft);
   color: var(--color-danger);
 }
 
@@ -154,15 +154,15 @@
 }
 
 .person {
-  background: #fbbf24;
+  background: var(--color-warning);
 }
 
 .vehicle {
-  background: #00d4aa;
+  background: var(--color-accent);
 }
 
 .other {
-  background: #a9a9a9;
+  background: var(--color-text-muted);
 }
 
 .countValue {

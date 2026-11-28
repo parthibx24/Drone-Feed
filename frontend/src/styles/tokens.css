@@ -1,37 +1,55 @@
-/* Design tokens from the Figma "Drone Dashboard" frame. */
+/*
+ * StarWatch design tokens: "night instrument".
+ *
+ * Cool slate surfaces in four steps, hairline borders instead of boxes, and
+ * colour reserved for meaning: one sky accent for the thing you can act on,
+ * green/amber/red for status. The Android pilot app uses the same values.
+ */
 :root {
-  --color-page: #090c08;
-  --color-panel: #1c1c1e;
-  --color-card: #232325;
-  --color-tile: #282828;
-  --color-divider: #353537;
-  --color-avatar: #b1b1b1;
-  --color-record: #ff0000;
+  /* Surfaces, darkest to lightest. */
+  --color-page: #0c1015;
+  --color-panel: #121820;
+  --color-card: #18202a;
+  --color-tile: #1f2833;
+  --color-divider: #222b36;
+  --color-avatar: #2a3542;
+  --color-record: #ff453a;
 
-  --color-text: #ffffff;
-  --color-text-muted: #7b7b7c;
-  --color-text-subtle: #a9a9a9;
-  --color-compass-letter: #939ba4;
-  --color-compass-north: #f60000;
+  /* Over live video: the surface colours, translucent. */
+  --color-scrim: rgba(12, 16, 21, 0.72);
+  --color-scrim-strong: rgba(12, 16, 21, 0.86);
 
-  --color-border-card: rgba(255, 255, 255, 0.08);
-  --color-border-button: rgba(255, 255, 255, 0.12);
-  --color-border-control: rgba(255, 255, 255, 0.24);
-  --color-border-control-strong: rgba(255, 255, 255, 0.34);
-  --color-pill: rgba(255, 255, 255, 0.06);
-  --color-track: rgba(255, 255, 255, 0.08);
+  --color-text: #e8eef5;
+  --color-text-subtle: #b4c0cc;
+  --color-text-muted: #8c99a8;
+  --color-compass-letter: #8c99a8;
+  --color-compass-north: #ff6b6b;
 
-  /* Status colours carried over from the previous dashboard. */
-  --color-accent: #00d4aa;
-  --color-success: #4ade80;
-  --color-warning: #fbbf24;
-  --color-danger: #f87171;
+  --color-border-card: rgba(180, 205, 235, 0.08);
+  --color-border-button: rgba(180, 205, 235, 0.12);
+  --color-border-control: rgba(180, 205, 235, 0.16);
+  --color-border-control-strong: rgba(180, 205, 235, 0.26);
+  --color-pill: rgba(180, 205, 235, 0.06);
+  --color-track: rgba(180, 205, 235, 0.1);
 
-  --font-ui: "Urbanist", system-ui, sans-serif;
-  --font-compass: "Inter", system-ui, sans-serif;
+  --color-accent: #6fb6ff;
+  --color-accent-ink: #06223f;
+  --color-accent-soft: rgba(111, 182, 255, 0.12);
+  --color-success: #3ccb8a;
+  --color-success-soft: rgba(60, 203, 138, 0.12);
+  --color-warning: #f2b84b;
+  --color-warning-soft: rgba(242, 184, 75, 0.12);
+  --color-danger: #ff6b6b;
+  --color-danger-soft: rgba(255, 107, 107, 0.12);
 
-  --radius-panel: 21px;
-  --radius-control: 14px;
-  --radius-card: 9px;
-  --radius-button: 7px;
+  --font-ui: "IBM Plex Sans", system-ui, sans-serif;
+  --font-compass: var(--font-ui);
+
+  --radius-panel: 16px;
+  --radius-control: 12px;
+  --radius-card: 10px;
+  --radius-button: 8px;
+
+  --shadow-pop: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 16px 40px rgba(0, 0, 0, 0.45);
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
 }

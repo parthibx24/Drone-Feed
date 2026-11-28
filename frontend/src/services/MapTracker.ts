@@ -75,7 +75,7 @@ export class MapTracker {
     for (const m of markers) {
       L.circleMarker([m.lat, m.lon], {
         radius: 6,
-        color: "#090c08",
+        color: "#0c1015",
         weight: 2,
         fillColor: m.color,
         fillOpacity: 0.95,

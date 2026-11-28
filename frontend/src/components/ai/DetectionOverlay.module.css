@@ -27,8 +27,8 @@
 }
 
 .labelText {
-  fill: #090c08;
+  fill: var(--color-page);
   font-family: var(--font-ui);
   font-size: 12px;
-  font-weight: 700;
+  font-weight: 600;
 }

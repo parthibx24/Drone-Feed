@@ -213,7 +213,7 @@
 }
 
 .dotOff {
-  background: #4a4a4c;
+  background: var(--color-avatar);
 }
 
 .note {

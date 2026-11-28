@@ -23,7 +23,9 @@ body {
   background: var(--color-page);
   color: var(--color-text);
   font-family: var(--font-ui);
-  font-weight: 500;
+  font-weight: 400;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.005em;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
 }
@@ -46,6 +48,25 @@ button {
 button:disabled {
   cursor: not-allowed;
   opacity: 0.4;
+}
+
+::selection {
+  background: var(--color-accent-soft);
+}
+
+/* Thin, quiet scrollbars that match the surfaces. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-border-control) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 
 /* One keyboard focus ring for every control (inputs show focus with their border). */

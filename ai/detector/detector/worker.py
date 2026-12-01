@@ -12,8 +12,8 @@ import cv2
 import numpy as np
 
 from .client import GatewayClient
-from .model import YoloOnnx
-from .tracker import Tracker
+from .model import Detection
+from .tracker import Track, Tracker, iou
 
 log = logging.getLogger("detector")
 
@@ -123,14 +123,16 @@ def _inset(img: np.ndarray, frame: np.ndarray, box) -> None:
 
 
 class StreamWorker(threading.Thread):
-    def __init__(self, drone_id: str, stream: str, kind: str, url: str, model: YoloOnnx,
+    def __init__(self, drone_id: str, stream: str, kind: str, url: str, model,
                  client: GatewayClient, settings: dict):
         super().__init__(daemon=True, name=f"{drone_id}/{stream}")
         self.drone_id, self.stream, self.kind = drone_id, stream, kind
         self.model, self.client, self.settings = model, client, settings
         self.stop_event = threading.Event()
         self.reader = FrameReader(url, self.stop_event)
-        self.tracker = Tracker(min_hits=settings.get("min_hits", 3), max_age_s=settings.get("max_age_s", 2.0))
+        self.tracker = Tracker(min_hits=settings.get("min_hits", 3), max_age_s=settings.get("max_age_s", 2.0),
+                               high=float(settings.get("min_confidence", 0.35)),
+                               confirm=float(settings.get("confirm_confidence", 0.0)))
         self.stats = {"frames": 0, "infer_ms": 0.0, "events": 0}
 
     def stop(self) -> None:
@@ -152,12 +154,52 @@ class StreamWorker(threading.Thread):
             self.stop_event.wait(max(0.0, period - (time.monotonic() - started)))
         self.reader.join(timeout=5)
 
-    def process(self, frame: np.ndarray) -> None:
-        conf = float(self.settings.get("min_confidence", 0.35))
+    def detect(self, frame: np.ndarray, conf: float) -> tuple[list[Detection], float]:
+        """The model on the whole frame and, if set for this camera, on a grid of tiles."""
+        tile = int(self.settings.get(f"tile_{self.kind}", 0))
+        if tile > 0:
+            return self.model.detect_sliced(frame, tile, float(self.settings.get("tile_overlap", 0.25)), conf=conf)
         tiles = int(self.settings.get("tiles", 1)) if self.kind == "visible" else 1
-        dets, ms = self.model.detect_tiled(frame, tiles, conf=conf)
+        return self.model.detect_tiled(frame, tiles, conf=conf)
+
+    def verifier(self, frame: np.ndarray):
+        """A second look before an object becomes an event: the model runs again
+        on a crop around it, so the object fills far more of the model's input,
+        and must find the same kind of object there with `verify_confidence`."""
+        if not self.settings.get("verify", True):
+            return None
+        need = float(self.settings.get("verify_confidence", 0.5))
+        fh, fw = frame.shape[:2]
+
+        def check(t: Track) -> bool:
+            x, y, bw, bh = t.box
+            side = max(4 * max(bw * fw, bh * fh), 192.0)
+            cx, cy = (x + bw / 2) * fw, (y + bh / 2) * fh
+            x0, y0 = int(max(0, cx - side / 2)), int(max(0, cy - side / 2))
+            x1, y1 = int(min(fw, cx + side / 2)), int(min(fh, cy + side / 2))
+            if x1 - x0 < 8 or y1 - y0 < 8:
+                return False
+            dets, _ = self.model.detect(frame[y0:y1, x0:x1], conf=need)
+            cw, ch = x1 - x0, y1 - y0
+            for d in dets:
+                if d.group != t.group:
+                    continue
+                dx, dy, dw, dh = d.box
+                box = ((x0 + dx * cw) / fw, (y0 + dy * ch) / fh, dw * cw / fw, dh * ch / fh)
+                if iou(box, t.box) >= 0.3:
+                    return True
+            return False
+        return check
+
+    def process(self, frame: np.ndarray) -> None:
+        # Weak boxes (down to low_confidence) only continue objects already tracked.
+        low = float(self.settings.get("low_confidence", self.settings.get("min_confidence", 0.35)))
+        high = float(self.settings.get("min_confidence", 0.35))
+        dets, ms = self.detect(frame, min(low, high))
         now = time.monotonic()
-        pairs, confirmed = self.tracker.update(dets, now)
+        pairs, confirmed = self.tracker.update(dets, now, self.verifier(frame))
+        # Only confident boxes, and weak ones that continue a confirmed object, are shown.
+        pairs = [(t, d) for t, d in pairs if d.confidence >= high or t.reported]
         ts = dt.datetime.now(dt.timezone.utc).isoformat().replace("+00:00", "Z")
         h, w = frame.shape[:2]
         payload = {

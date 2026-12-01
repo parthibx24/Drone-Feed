@@ -7,13 +7,24 @@ Configuration (environment):
   AI_INGEST_TOKEN   required; same value as ai.ingest_token in gateway.yaml
   GATEWAY_URL       default http://127.0.0.1:8091
   SOURCE_TEMPLATE   default rtsp://127.0.0.1:8554/{stream}
-  MODEL_VISIBLE     default /app/models/visible.onnx
+  MODEL_VISIBLE     default /app/models/visible.onnx (an RF-DETR or Ultralytics YOLO ONNX file)
   MODEL_THERMAL     default /app/models/thermal.onnx
-  THREADS           ONNX threads per model, default 1
+  THREADS           CPU threads per model, default 1
+  ORT_PROVIDER      "openvino" to use Intel OpenVINO (onnxruntime-openvino image), else ONNX Runtime
+  FPS               frames analysed per second per camera, default 3
   POLL_S            how often to ask for targets, default 2
+  TILE_VISIBLE      tile size in pixels for the visible camera (e.g. 640): the model also runs
+                    on a grid of overlapping tiles, so small objects are seen at full detail
+                    (slicing-aided inference). 0 = whole frame only (default)
+  TILE_THERMAL      the same for the thermal camera, default 0
+  TILE_OVERLAP      share of a tile its neighbours overlap, default 0.25
+  MIN_CONFIDENCE    a detection this confident is shown and may start an object, default 0.35
+  LOW_CONFIDENCE    weaker detections down to this only keep a known object tracked, default = MIN_CONFIDENCE
+  CONFIRM_CONFIDENCE running confidence an object needs to become an event, default 0
   MIN_HITS          frames an object must appear in before it is an event, default 3
-  TILES             visible camera only: 1 (default), 2 (halves) or 4 (quadrants); finds
-                    smaller objects (people far below) at about 3x or 5x the CPU
+  VERIFY            1 (default): re-check each new object on a high-resolution crop first
+  VERIFY_CONFIDENCE confidence the re-check needs, default 0.5
+  TILES             old setting: 2 (halves) or 4 (quadrants), used when TILE_VISIBLE is 0
   LOG_LEVEL         default INFO
 
 Offline use (no gateway): python -m detector file <image|video> --kind visible|thermal --out <path>
@@ -33,19 +44,19 @@ import time
 os.environ.setdefault("OPENCV_FFMPEG_CAPTURE_OPTIONS", "rtsp_transport;tcp|stimeout;5000000|timeout;5000000")
 
 from .client import GatewayClient  # noqa: E402
-from .model import YoloOnnx  # noqa: E402
+from .model import load_model  # noqa: E402
 from .worker import StreamWorker  # noqa: E402
 
 log = logging.getLogger("detector")
 
 
-def load_models(threads: int) -> dict[str, YoloOnnx]:
+def load_models(threads: int) -> dict:
     models = {}
     for kind, env, default in (("visible", "MODEL_VISIBLE", "/app/models/visible.onnx"),
                                ("thermal", "MODEL_THERMAL", "/app/models/thermal.onnx")):
         path = os.environ.get(env, default)
         if os.path.exists(path):
-            models[kind] = YoloOnnx(path, threads=threads, name=f"{kind}:{os.path.basename(path)}")
+            models[kind] = load_model(path, threads=threads, name=f"{kind}:{os.path.basename(os.path.dirname(path)) if os.path.basename(path) == 'model.onnx' else os.path.basename(path)}")
             log.info("loaded %s model %s: %d classes (%s)", kind, path, len(models[kind].names),
                      ", ".join(models[kind].names))
         else:
@@ -63,8 +74,21 @@ def serve() -> None:
     template = os.environ.get("SOURCE_TEMPLATE", "rtsp://127.0.0.1:8554/{stream}")
     models = load_models(int(os.environ.get("THREADS", "1")))
     poll = float(os.environ.get("POLL_S", "2"))
-    settings = {"fps": 3, "min_confidence": 0.35, "min_hits": int(os.environ.get("MIN_HITS", "3")),
-                "tiles": int(os.environ.get("TILES", "1"))}
+    env = os.environ.get
+    settings = {
+        "fps": float(env("FPS", "3")),
+        "min_confidence": float(env("MIN_CONFIDENCE", "0.35")),
+        "low_confidence": float(env("LOW_CONFIDENCE", env("MIN_CONFIDENCE", "0.35"))),
+        "confirm_confidence": float(env("CONFIRM_CONFIDENCE", "0")),
+        "min_hits": int(env("MIN_HITS", "3")),
+        "tiles": int(env("TILES", "1")),
+        "tile_visible": int(env("TILE_VISIBLE", "0")),
+        "tile_thermal": int(env("TILE_THERMAL", "0")),
+        "tile_overlap": float(env("TILE_OVERLAP", "0.25")),
+        "verify": env("VERIFY", "1") not in ("0", "false", "no"),
+        "verify_confidence": float(env("VERIFY_CONFIDENCE", "0.5")),
+    }
+    log.info("settings: %s", settings)
 
     workers: dict[tuple[str, str], StreamWorker] = {}
     stopping = threading.Event()
@@ -128,7 +152,7 @@ def offline(args: argparse.Namespace) -> None:
     from .tracker import Tracker
     from .worker import GROUP_COLOURS
 
-    model = YoloOnnx(args.model or os.environ.get(
+    model = load_model(args.model or os.environ.get(
         "MODEL_THERMAL" if args.kind == "thermal" else "MODEL_VISIBLE",
         f"/app/models/{args.kind}.onnx"), threads=int(os.environ.get("THREADS", "2")))
 
@@ -143,7 +167,8 @@ def offline(args: argparse.Namespace) -> None:
 
     img = cv2.imread(args.input)
     if img is not None:
-        dets, ms = model.detect_tiled(img, args.tiles, conf=args.conf)
+        dets, ms = (model.detect_sliced(img, args.tile, args.overlap, conf=args.conf) if args.tile
+                    else model.detect_tiled(img, args.tiles, conf=args.conf))
         draw(img, [(None, d) for d in dets])
         cv2.imwrite(args.out, img)
         counts: dict[str, int] = {}
@@ -164,7 +189,8 @@ def offline(args: argparse.Namespace) -> None:
         n += 1
         if n % step:
             continue
-        dets, ms = model.detect_tiled(frame, args.tiles, conf=args.conf)
+        dets, ms = (model.detect_sliced(frame, args.tile, args.overlap, conf=args.conf) if args.tile
+                    else model.detect_tiled(frame, args.tiles, conf=args.conf))
         total_ms += ms
         pairs, confirmed = tracker.update(dets, n / fps_in)
         events += len(confirmed)
@@ -193,6 +219,8 @@ def main() -> None:
     f.add_argument("--conf", type=float, default=0.35)
     f.add_argument("--fps", type=float, default=3)
     f.add_argument("--tiles", type=int, default=1, choices=[1, 2, 4])
+    f.add_argument("--tile", type=int, default=0, help="tile size in pixels for slicing-aided inference (e.g. 640)")
+    f.add_argument("--overlap", type=float, default=0.25)
     args = p.parse_args()
     if args.cmd == "file":
         offline(args)

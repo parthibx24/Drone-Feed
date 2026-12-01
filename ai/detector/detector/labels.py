@@ -20,6 +20,7 @@ _MAP = {
     "boat_ship": ("boat", "other"),
     "boat": ("boat", "other"),
     "aircraft": ("aircraft", "other"),
+    "airplane": ("aircraft", "other"),
 }
 
 

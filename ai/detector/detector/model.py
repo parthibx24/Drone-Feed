@@ -1,13 +1,23 @@
-"""Runs an Ultralytics-format YOLO detector exported to ONNX.
+"""Runs object detectors exported to ONNX, on whole frames or on a grid of
+overlapping tiles (slicing-aided inference, as in SAHI), on the CPU.
 
-Input: 1x3xSxS RGB float32 in 0-1, letterboxed with grey (114) padding.
-Output: 1x(4+nc)xN, rows are centre-x, centre-y, width, height (input pixels)
-followed by one score per class. NMS is not in the graph.
+Two formats, recognised from the file itself (load_model):
+
+- RF-DETR (Apache-2.0, the default for accuracy): input pixel_values
+  Bx3xSxS RGB, ImageNet-normalised; outputs pred_boxes BxQx4 (centre x, y,
+  width, height, 0-1) and logits BxQxC (sigmoid scores, COCO class ids). The
+  class names come from the Hugging Face config.json next to the model, the
+  input size from its preprocessor_config.json (or MODEL_SIZE).
+- Ultralytics YOLO: input 1x3xSxS RGB in 0-1, letterboxed with grey (114)
+  padding; output 1x(4+nc)xN, rows are centre-x, centre-y, width, height
+  (input pixels) followed by one score per class. NMS is not in the graph.
 """
 
 from __future__ import annotations
 
 import ast
+import json
+import os
 import time
 from dataclasses import dataclass
 
@@ -61,13 +71,177 @@ def nms(boxes: np.ndarray, scores: np.ndarray, iou: float, smaller: bool = False
     return keep
 
 
-class YoloOnnx:
+def make_session(path: str, threads: int) -> ort.InferenceSession:
+    """A CPU session. ORT_PROVIDER=openvino uses Intel's OpenVINO when the
+    onnxruntime-openvino package is installed (much faster on Xeons with
+    AVX-512/VNNI/AMX); otherwise ONNX Runtime's own CPU kernels."""
+    opts = ort.SessionOptions()
+    opts.intra_op_num_threads = max(1, threads)
+    opts.inter_op_num_threads = 1
+    opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
+    providers = ["CPUExecutionProvider"]
+    if os.environ.get("ORT_PROVIDER", "").lower() == "openvino" and "OpenVINOExecutionProvider" in ort.get_available_providers():
+        providers.insert(0, ("OpenVINOExecutionProvider", {"device_type": "CPU", "num_of_threads": str(max(1, threads))}))
+    return ort.InferenceSession(path, sess_options=opts, providers=providers)
+
+
+def tile_grid(w: int, h: int, tile: int, overlap: float) -> list[tuple[int, int, int, int]]:
+    """Overlapping square tiles (x0, y0, x1, y1) covering a w x h frame, each
+    `tile` pixels (or the whole side when the frame is smaller). Neighbours
+    share `overlap` of a tile, so an object on a seam is whole in one of them."""
+    def starts(length: int) -> list[int]:
+        if length <= tile:
+            return [0]
+        step = max(1, int(tile * (1 - overlap)))
+        out = list(range(0, length - tile, step))
+        out.append(length - tile)
+        return sorted(set(out))
+    return [(x, y, min(w, x + tile), min(h, y + tile)) for y in starts(h) for x in starts(w)]
+
+
+def merge(dets: list[Detection], iou: float = 0.6) -> list[Detection]:
+    """Removes duplicates found by more than one pass (the whole frame and the
+    tiles), per label. Overlap is measured against the smaller box, so a box
+    cut off at a tile edge inside the whole box from another pass goes too."""
+    if not dets:
+        return []
+    names = sorted({d.label for d in dets})
+    boxes = np.array([[d.box[0], d.box[1], d.box[0] + d.box[2], d.box[1] + d.box[3]] for d in dets], dtype=np.float32)
+    offs = np.array([names.index(d.label) * 2.0 for d in dets], dtype=np.float32)[:, None]
+    scores = np.array([d.confidence for d in dets], dtype=np.float32)
+    return [dets[i] for i in nms(boxes + offs, scores, iou, smaller=True)]
+
+
+class SlicedMixin:
+    """Slicing-aided inference for any model with detect_batch()."""
+
+    def detect_sliced(self, bgr: np.ndarray, tile: int, overlap: float = 0.25, conf: float = 0.35,
+                      whole: bool = True) -> tuple[list[Detection], float]:
+        """Runs the model on the whole frame (finds large objects) and on a grid
+        of `tile`-pixel tiles (each seen at the model's full resolution, so
+        objects a few pixels tall become detectable), then merges the results.
+        tile <= 0 means the whole frame only."""
+        if bgr.ndim == 2:
+            bgr = cv2.cvtColor(bgr, cv2.COLOR_GRAY2BGR)
+        h, w = bgr.shape[:2]
+        regions = [(0, 0, w, h)] if whole or tile <= 0 else []
+        if tile > 0 and (w > tile or h > tile):
+            regions += tile_grid(w, h, tile, overlap)
+        crops = [bgr[y0:y1, x0:x1] for x0, y0, x1, y1 in regions]
+        per_crop, ms = self.detect_batch(crops, conf)
+        out = []
+        for (x0, y0, x1, y1), dets in zip(regions, per_crop):
+            cw, ch = x1 - x0, y1 - y0
+            for d in dets:
+                x, y, bw, bh = d.box
+                out.append(Detection(d.label, d.group, d.confidence,
+                                     ((x0 + x * cw) / w, (y0 + y * ch) / h, bw * cw / w, bh * ch / h)))
+        return (merge(out) if len(regions) > 1 else out)[:300], ms
+
+    def detect_batch(self, crops: list[np.ndarray], conf: float) -> tuple[list[list[Detection]], float]:
+        results, total = [], 0.0
+        for c in crops:
+            dets, ms = self.detect(c, conf)
+            results.append(dets)
+            total += ms
+        return results, total
+
+
+class RFDetrOnnx(SlicedMixin):
+    """RF-DETR (DETR family: 300 queries, no NMS needed within one pass)."""
+
+    # Only these become detections; a COCO model knows 80 classes, most irrelevant here.
+    KEEP_GROUPS = ("person", "vehicle")
+    KEEP_LABELS = ("boat", "aircraft")
+    MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+    STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
+
+    def __init__(self, path: str, threads: int = 1, name: str | None = None, batch: int = 4):
+        self.session = make_session(path, threads)
+        self.input_name = self.session.get_inputs()[0].name
+        out_names = [o.name for o in self.session.get_outputs()]
+        self.box_out = "pred_boxes" if "pred_boxes" in out_names else out_names[0]
+        self.logit_out = "logits" if "logits" in out_names else out_names[1]
+        folder = os.path.dirname(path)
+        cfg = _read_json(os.path.join(folder, "config.json"))
+        pre = _read_json(os.path.join(folder, "preprocessor_config.json"))
+        shape = self.session.get_inputs()[0].shape
+        size = shape[2] if isinstance(shape[2], int) else (pre.get("size") or {}).get("height")
+        self.size = int(os.environ.get("MODEL_SIZE") or size or 576)
+        id2label = {int(k): v for k, v in (cfg.get("id2label") or {}).items()}
+        n_cls = self.session.get_outputs()[1].shape[-1]
+        n_cls = n_cls if isinstance(n_cls, int) else (max(id2label) + 1 if id2label else 91)
+        self.labels: list[tuple[str, str] | None] = []
+        for i in range(n_cls):
+            label, group = normalise(id2label.get(i, f"class{i}"))
+            keep = group in self.KEEP_GROUPS or label in self.KEEP_LABELS
+            self.labels.append((label, group) if keep else None)
+        self.batch = max(1, batch)
+        self.name = name or os.path.basename(path)
+
+    def _prep(self, bgr: np.ndarray) -> np.ndarray:
+        if bgr.ndim == 2:
+            bgr = cv2.cvtColor(bgr, cv2.COLOR_GRAY2BGR)
+        x = cv2.resize(cv2.cvtColor(bgr, cv2.COLOR_BGR2RGB), (self.size, self.size), interpolation=cv2.INTER_LINEAR)
+        x = (x.astype(np.float32) / 255.0 - self.MEAN) / self.STD
+        return x.transpose(2, 0, 1)
+
+    def detect_batch(self, crops: list[np.ndarray], conf: float) -> tuple[list[list[Detection]], float]:
+        results: list[list[Detection]] = []
+        total = 0.0
+        for i in range(0, len(crops), self.batch):
+            x = np.stack([self._prep(c) for c in crops[i:i + self.batch]]).astype(np.float32)
+            t0 = time.perf_counter()
+            boxes, logits = self.session.run([self.box_out, self.logit_out], {self.input_name: x})
+            total += (time.perf_counter() - t0) * 1000
+            scores = 1.0 / (1.0 + np.exp(-logits))
+            for b in range(x.shape[0]):
+                cls = scores[b].argmax(axis=1)
+                best = scores[b][np.arange(len(cls)), cls]
+                dets = []
+                for q in np.nonzero(best >= conf)[0]:
+                    lab = self.labels[int(cls[q])] if int(cls[q]) < len(self.labels) else None
+                    if lab is None:
+                        continue
+                    cx, cy, bw, bh = (float(v) for v in boxes[b, q])
+                    x1, y1 = max(0.0, cx - bw / 2), max(0.0, cy - bh / 2)
+                    x2, y2 = min(1.0, cx + bw / 2), min(1.0, cy + bh / 2)
+                    if x2 - x1 <= 0 or y2 - y1 <= 0:
+                        continue
+                    dets.append(Detection(lab[0], lab[1], float(best[q]), (x1, y1, x2 - x1, y2 - y1)))
+                results.append(dets)
+        return results, total
+
+    def detect(self, bgr: np.ndarray, conf: float = 0.35, iou: float = 0.5) -> tuple[list[Detection], float]:
+        res, ms = self.detect_batch([bgr], conf)
+        return res[0], ms
+
+    def detect_tiled(self, bgr: np.ndarray, tiles: int, conf: float = 0.35, iou: float = 0.5) -> tuple[list[Detection], float]:
+        return self.detect(bgr, conf) if tiles not in (2, 4) else self.detect_sliced(bgr, max(bgr.shape[:2]) // 2 + 1, 0.15, conf)
+
+
+def _read_json(path: str) -> dict:
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def load_model(path: str, threads: int = 1, name: str | None = None):
+    """Opens a detector, choosing the format from the file's inputs and outputs."""
+    probe = ort.InferenceSession(path, providers=["CPUExecutionProvider"])
+    outs = [o.name for o in probe.get_outputs()]
+    inp = probe.get_inputs()[0].name
+    del probe
+    if "pred_boxes" in outs or inp == "pixel_values" or len(outs) == 2:
+        return RFDetrOnnx(path, threads=threads, name=name, batch=int(os.environ.get("BATCH", "4")))
+    return YoloOnnx(path, threads=threads, name=name)
+
+
+class YoloOnnx(SlicedMixin):
     def __init__(self, path: str, threads: int = 1, name: str | None = None):
-        opts = ort.SessionOptions()
-        opts.intra_op_num_threads = max(1, threads)
-        opts.inter_op_num_threads = 1
-        opts.graph_optimization_level = ort.GraphOptimizationLevel.ORT_ENABLE_ALL
-        self.session = ort.InferenceSession(path, sess_options=opts, providers=["CPUExecutionProvider"])
+        self.session = make_session(path, threads)
         inp = self.session.get_inputs()[0]
         self.input_name = inp.name
         shape = inp.shape

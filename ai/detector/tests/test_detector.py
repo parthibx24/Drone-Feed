@@ -126,7 +126,10 @@ class TestTwoStageTracking(unittest.TestCase):
 class TestModelRuns(unittest.TestCase):
     def test_runs_on_grey_and_odd_sizes(self):
         from detector.model import load_model
+        from detector.__main__ import load_models
+        self.assertIn("visible", load_models(1), "the service's own start-up loads it")
         m = load_model(os.environ["MODEL_VISIBLE"])
+        self.assertTrue(m.names, "class names for the start-up log")
         for shape in [(720, 1280, 3), (288, 384), (512, 640, 3)]:
             dets, ms = m.detect(np.full(shape, 90, dtype=np.uint8))
             sliced, _ = m.detect_sliced(np.full(shape, 90, dtype=np.uint8), 320)

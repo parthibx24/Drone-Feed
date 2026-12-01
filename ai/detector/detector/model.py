@@ -178,6 +178,8 @@ class RFDetrOnnx(SlicedMixin):
             self.labels.append((label, group) if keep else None)
         self.batch = max(1, batch)
         self.name = name or os.path.basename(path)
+        # The kept labels, as Ultralytics models expose their class names.
+        self.names = sorted({lab[0] for lab in self.labels if lab})
 
     def _prep(self, bgr: np.ndarray) -> np.ndarray:
         if bgr.ndim == 2:

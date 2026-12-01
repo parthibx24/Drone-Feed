@@ -4,7 +4,7 @@ import unittest
 import numpy as np
 
 from detector.labels import normalise
-from detector.model import Detection, nms, parse_names
+from detector.model import Detection, merge, nms, parse_names, tile_grid
 from detector.tracker import Tracker, centre_distance, iou
 
 
@@ -40,6 +40,27 @@ class TestNMS(unittest.TestCase):
         self.assertEqual(nms(boxes, scores, 0.6, smaller=True), [0])
 
 
+class TestTiles(unittest.TestCase):
+    def test_grid_covers_frame_with_overlap(self):
+        tiles = tile_grid(1920, 1080, 640, 0.25)
+        self.assertEqual({(x1 - x0, y1 - y0) for x0, y0, x1, y1 in tiles}, {(640, 640)})
+        self.assertEqual(max(x1 for _, _, x1, _ in tiles), 1920)
+        self.assertEqual(max(y1 for _, _, _, y1 in tiles), 1080)
+        xs = sorted({x0 for x0, _, _, _ in tiles})
+        self.assertTrue(all(b - a <= 480 for a, b in zip(xs, xs[1:])), "neighbours overlap by a quarter")
+
+    def test_small_frame_is_one_tile(self):
+        self.assertEqual(tile_grid(384, 288, 640, 0.25), [(0, 0, 384, 288)])
+
+    def test_merge_keeps_one_of_duplicates_per_label(self):
+        whole = det(0.10, 0.10, 0.04, 0.08, conf=0.9)
+        clipped = det(0.12, 0.10, 0.02, 0.08, conf=0.7)  # same person cut at a tile edge
+        car = det(0.10, 0.10, 0.04, 0.08, label="car", group="vehicle", conf=0.6)
+        kept = merge([whole, clipped, car])
+        self.assertEqual(sorted(d.label for d in kept), ["car", "person"])
+        self.assertIn(whole, kept)
+
+
 class TestTracker(unittest.TestCase):
     def test_confirms_after_min_hits_once(self):
         tr = Tracker(min_hits=3)
@@ -68,13 +89,48 @@ class TestTracker(unittest.TestCase):
         self.assertEqual(tr.tracks, [])
 
 
+class TestTwoStageTracking(unittest.TestCase):
+    def test_weak_box_continues_but_never_starts_an_object(self):
+        tr = Tracker(min_hits=3, high=0.5)
+        tr.update([det(0.5, 0.5, conf=0.9)], 0.0)
+        pairs, _ = tr.update([det(0.5, 0.5, conf=0.3)], 0.3)
+        self.assertEqual([t.id for t, _ in pairs], [1], "a half-hidden person keeps the track")
+        pairs, _ = tr.update([det(0.8, 0.2, conf=0.3)], 0.6)
+        self.assertEqual(pairs, [], "a weak box elsewhere is ignored")
+        self.assertEqual(len(tr.tracks), 1)
+
+    def test_running_confidence_gates_events(self):
+        tr = Tracker(min_hits=2, confirm=0.6)
+        for i in range(4):
+            _, confirmed = tr.update([det(0.5, 0.5, conf=0.4)], i * 0.3)
+            self.assertEqual(confirmed, [], "steadily unsure is never an event")
+
+    def test_rejected_object_is_retried_then_dropped(self):
+        tr = Tracker(min_hits=2, max_rejections=1)
+        calls = []
+        for i in range(12):
+            _, confirmed = tr.update([det(0.5, 0.5)], i * 0.3, verify=lambda t: calls.append(t.id) or False)
+            self.assertEqual(confirmed, [])
+        self.assertEqual(len(calls), 2, "checked twice, then left alone")
+
+    def test_verified_object_reported_once(self):
+        tr = Tracker(min_hits=2)
+        out = []
+        for i in range(5):
+            _, confirmed = tr.update([det(0.5, 0.5)], i * 0.3, verify=lambda t: True)
+            out += confirmed
+        self.assertEqual(len(out), 1)
+
+
 @unittest.skipUnless(os.environ.get("MODEL_VISIBLE") and os.path.exists(os.environ["MODEL_VISIBLE"]), "no model")
 class TestModelRuns(unittest.TestCase):
     def test_runs_on_grey_and_odd_sizes(self):
-        from detector.model import YoloOnnx
-        m = YoloOnnx(os.environ["MODEL_VISIBLE"])
+        from detector.model import load_model
+        m = load_model(os.environ["MODEL_VISIBLE"])
         for shape in [(720, 1280, 3), (288, 384), (512, 640, 3)]:
             dets, ms = m.detect(np.full(shape, 90, dtype=np.uint8))
+            sliced, _ = m.detect_sliced(np.full(shape, 90, dtype=np.uint8), 320)
+            self.assertIsInstance(sliced, list)
             self.assertIsInstance(dets, list)
             self.assertGreater(ms, 0)
             for d in dets:

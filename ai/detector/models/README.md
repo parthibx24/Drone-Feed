@@ -1,5 +1,7 @@
 # Detector models
 
+The visible camera's default is **RF-DETR Medium** (Apache-2.0), not stored here: the image downloads it at a pinned Hugging Face revision and checks its SHA-256 ([`../fetch_models.py`](../fetch_models.py)). The two files below are the earlier YOLO models, kept for the thermal camera and for comparison.
+
 Both are Ultralytics YOLO11n detectors exported to ONNX (input 1×3×640×640, output 1×(4+classes)×8400, no NMS in the graph). The detector reads the class names from the file's metadata, so any Ultralytics-format ONNX model can replace these without code changes.
 
 | File | Classes | Trained on | Source | SHA-256 |

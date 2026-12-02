@@ -152,7 +152,7 @@ services:
       - VERIFY=1
       - VERIFY_CONFIDENCE=0.5
     build:
-      context: https://github.com/parthibx24/Drone-Feed.git#/Users/startechnologiesinc/Documents/Rifat/Star Technologies/StarWatch/Drone-Feed/250d2c82f1c947364c46e66ee6db18b95afa0932i/detector
+      context: https://github.com/parthibx24/Drone-Feed.git#250d2c82f1c947364c46e66ee6db18b95afa0932:ai/detector
       args:
         DETECTOR_MODEL: ${DETECTOR_MODEL:-rfdetr_medium}
     cpus: "${DETECTOR_CPUS:-12}"

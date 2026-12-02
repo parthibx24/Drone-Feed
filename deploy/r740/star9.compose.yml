@@ -1,0 +1,174 @@
+# star9's central server (dashboard, video, Tailscale link to the Pi drones,
+# object detection, logs) on the Dell PowerEdge R740 (2x Xeon Silver 4110,
+# 32 threads, 62 GB, no GPU), next to the APBN Mavic 3T instance.
+# A Dokploy Compose app (Provider: Raw) with this file; steps in README.md.
+#
+# Moved from the old server (dronepiserver-main) on purpose unchanged except:
+# - the dashboard and detector come from feature/accurate-detection: the
+#   new design and RF-DETR (Apache-2.0) on the whole frame and 640 px tiles,
+#   two-stage tracking and a re-check on a crop before an event;
+# - Grafana no longer publishes host port 3000 (Dokploy's); it is reached
+#   through its domain;
+# - the restreamer, Frigate and their volumes, no longer used, are gone.
+# The Tailscale identity (central-drone-server, 100.122.150.85) is carried
+# over in the drone-tailnet volume, so the Pis need no change.
+services:
+  tailscale:
+    image: tailscale/tailscale:latest
+    container_name: drone-tailnet
+    hostname: drone-tailnet
+    dns:
+      - 100.100.100.100
+      - 1.1.1.1
+    environment:
+      - TS_AUTHKEY=${TS_AUTHKEY:-}
+      - TS_STATE_DIR=/var/lib/tailscale
+      - TS_USERSPACE=false
+      # Fixed UDP port, forwarded from 27.131.14.94, so Pis on 4G connect
+      # directly instead of through a Tailscale relay.
+      - TS_TAILSCALED_EXTRA_ARGS=--port=40000
+    volumes:
+      - drone-tailnet:/var/lib/tailscale
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
+    # go2rtc, the dashboard and the detector share this network namespace.
+    ports:
+      - "8555:8555/tcp"     # WebRTC to browsers (go2rtc)
+      - "8555:8555/udp"
+      - "8554:8554"         # RTSP (go2rtc), as before
+      - "40000:40000/udp"   # Tailscale direct connections
+      - "14551:14551"
+    networks:
+      - dokploy-network
+      - default
+    restart: unless-stopped
+
+  filemanager:
+    image: coderaiser/cloudcmd:latest
+    container_name: volume-editor
+    environment:
+      - CLOUDCMD_AUTH=true
+      - CLOUDCMD_USERNAME=admin
+      - CLOUDCMD_PASSWORD=${CLOUDCMD_PASSWORD:?set CLOUDCMD_PASSWORD in the Environment tab}
+    volumes:
+      - drone-tailnet:/root/tailscale
+      - drone-mediamtx:/root/mediamtx
+      - media-configs:/root/media-configs
+      - loki_config:/root/loki-config
+      - grafana_provisioning:/root/provisioning
+    networks:
+      - dokploy-network
+      - default
+    restart: unless-stopped
+
+  go2rtc:
+    image: alexxit/go2rtc:latest
+    container_name: drone-stream-hub
+    network_mode: service:tailscale
+    depends_on:
+      - tailscale
+    volumes:
+      - media-configs:/config      # go2rtc.yaml with the drones' streams
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:latest
+    container_name: loki
+    ports:
+      - "3100:3100"
+    volumes:
+      - loki_data:/loki
+      - loki_config:/etc/loki
+      - grafana_provisioning:/etc/grafana/provisioning
+    command: -config.file=/etc/loki/local-config.yaml
+    networks:
+      - dokploy-network
+      - default
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: grafana
+    depends_on:
+      - loki
+    environment:
+      - GF_AUTH_ANONYMOUS_ENABLED=false
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - grafana_provisioning:/etc/grafana/provisioning
+    networks:
+      - dokploy-network
+      - default
+    restart: unless-stopped
+
+  # The gateway runs as uid 10001; this one-shot service hands it the recordings.
+  recordings-perms:
+    image: alpine:3.22
+    user: root
+    command: chown -R 10001 /recordings
+    volumes:
+      - recordings:/recordings
+    restart: "no"
+
+  dashboard:
+    container_name: drone-dashboard
+    network_mode: service:tailscale
+    depends_on:
+      tailscale:
+        condition: service_started
+      recordings-perms:
+        condition: service_completed_successfully
+    environment:
+      - SESSION_SECRET=${SESSION_SECRET:?set SESSION_SECRET in the Environment tab}
+      - AI_INGEST_TOKEN=${AI_INGEST_TOKEN:?set AI_INGEST_TOKEN in the Environment tab}
+      - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - TELEGRAM_BOT_TOKEN=${TELEGRAM_BOT_TOKEN:-}
+    volumes:
+      - ../files/gateway.yaml:/config/gateway.yaml:ro   # Dokploy file mount "gateway.yaml"
+      - recordings:/recordings
+    build:
+      context: https://github.com/parthibx24/Drone-Feed.git#250d2c82f1c947364c46e66ee6db18b95afa0932
+    restart: unless-stopped
+
+  # Reads the drones' video from go2rtc and reports to the dashboard, both on
+  # 127.0.0.1 in the tailscale network namespace. star9 sends a visible and
+  # a thermal stream: two workers, each on DETECTOR_THREADS threads.
+  detector:
+    container_name: drone-detector
+    network_mode: service:tailscale
+    depends_on:
+      - dashboard
+    environment:
+      - AI_INGEST_TOKEN=${AI_INGEST_TOKEN:?set AI_INGEST_TOKEN in the Environment tab}
+      - THREADS=${DETECTOR_THREADS:-6}
+      - TILE_VISIBLE=${TILE_VISIBLE:-640}
+      - TILE_OVERLAP=0.25
+      - LOW_CONFIDENCE=0.15
+      - CONFIRM_CONFIDENCE=0.5
+      - MIN_HITS=3
+      - VERIFY=1
+      - VERIFY_CONFIDENCE=0.5
+    build:
+      context: https://github.com/parthibx24/Drone-Feed.git#/Users/startechnologiesinc/Documents/Rifat/Star Technologies/StarWatch/Drone-Feed/250d2c82f1c947364c46e66ee6db18b95afa0932i/detector
+      args:
+        DETECTOR_MODEL: ${DETECTOR_MODEL:-rfdetr_medium}
+    cpus: "${DETECTOR_CPUS:-12}"
+    mem_limit: 8g
+    restart: unless-stopped
+
+volumes:
+  drone-tailnet:
+  drone-mediamtx:
+  media-configs:
+  recordings:
+  loki_data:
+  loki_config:
+  grafana_data:
+  grafana_provisioning:
+
+networks:
+  dokploy-network:
+    external: true

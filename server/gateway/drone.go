@@ -50,6 +50,7 @@ type Drone struct {
 	gw   *Config
 	log  *slog.Logger
 	node *gomavlib.Node
+	link *linkListener // drones that connect in (link.go); nil otherwise
 
 	mu         sync.RWMutex
 	st         Telemetry
@@ -86,9 +87,16 @@ func (d *Drone) watchers() int {
 }
 
 func newDrone(cfg DroneConfig, gw *Config, log *slog.Logger) (*Drone, error) {
-	ep, err := mav.ParseEndpoint(cfg.MAVLink)
-	if err != nil {
-		return nil, err
+	var link *linkListener
+	var ep gomavlib.EndpointConf
+	if cfg.MAVLink == LinkEndpoint {
+		link = newLinkListener()
+		ep = link.endpoint()
+	} else {
+		var err error
+		if ep, err = mav.ParseEndpoint(cfg.MAVLink); err != nil {
+			return nil, err
+		}
 	}
 	node := &gomavlib.Node{
 		Endpoints:              []gomavlib.EndpointConf{ep},
@@ -104,7 +112,7 @@ func newDrone(cfg DroneConfig, gw *Config, log *slog.Logger) (*Drone, error) {
 		return nil, fmt.Errorf("drone %s: %w", cfg.ID, err)
 	}
 	d := &Drone{
-		cfg: cfg, gw: gw, node: node, log: log.With("drone", cfg.ID),
+		cfg: cfg, gw: gw, node: node, link: link, log: log.With("drone", cfg.ID),
 		target: cfg.SystemID, params: map[string]Param{},
 		subs: map[int]*subscription{}, listeners: map[chan Event]struct{}{},
 		paramSem: make(chan struct{}, 1),
@@ -178,6 +186,10 @@ func (d *Drone) Snapshot() Telemetry {
 	d.mu.RLock()
 	defer d.mu.RUnlock()
 	st := d.st
+	if d.link != nil {
+		up := d.link.connected()
+		st.LinkApp = &up
+	}
 	if !d.lastHB.IsZero() {
 		age := round(time.Since(d.lastHB).Seconds(), 2)
 		st.LastHeartbeatAgeS = &age

@@ -13,9 +13,12 @@ type Telemetry struct {
 	Name              string   `json:"name"`
 	Online            bool     `json:"online"`
 	LastHeartbeatAgeS *float64 `json:"last_heartbeat_age_s"`
-	SystemID          uint8    `json:"system_id,omitempty"`
-	Firmware          string   `json:"firmware,omitempty"`
-	VehicleType       string   `json:"vehicle_type,omitempty"`
+	// LinkApp is set for a drone that connects in (the G12's StarWatch Link
+	// app): whether the app is connected. Online can only follow it.
+	LinkApp     *bool  `json:"link_app,omitempty"`
+	SystemID    uint8  `json:"system_id,omitempty"`
+	Firmware    string `json:"firmware,omitempty"`
+	VehicleType string `json:"vehicle_type,omitempty"`
 
 	Armed        bool   `json:"armed"`
 	Mode         string `json:"mode"`

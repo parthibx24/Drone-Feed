@@ -340,6 +340,10 @@ func (g *Gateway) Handler() http.Handler {
 		writeJSON(w, 200, out)
 	})
 
+	// --- drones that connect in (link.go): the drone's own link token, no user auth
+	mux.HandleFunc("GET /api/v1/link/{id}/mavlink", g.serveLinkMAVLink)
+	mux.HandleFunc("GET /api/v1/link/{id}/video", g.serveLinkVideo)
+
 	// --- auth (login is the only unauthenticated write)
 	mux.HandleFunc("POST /api/auth/login", g.handleLogin)
 	mux.HandleFunc("POST /api/auth/logout", g.handleLogout)

@@ -110,6 +110,10 @@ type DroneConfig struct {
 	// this HTTP API. Defaults to {bridge.api}/speaker when Bridge is set;
 	// set it only to point the speaker elsewhere. Nil = no speaker.
 	Speaker *SpeakerConfig `yaml:"speaker"`
+	// Link, when set, makes this a drone that connects in over the internet
+	// (the Skydroid G12's StarWatch Link app) with its own token, instead of
+	// the gateway reaching it. mavlink is then "link" (link.go).
+	Link *LinkConfig `yaml:"link"`
 }
 
 // FeaturesConfig adjusts a drone's features on top of its profile.
@@ -270,6 +274,9 @@ func (c *Config) Normalize() error {
 	}
 	seen := map[string]bool{}
 	for i, d := range c.Drones {
+		if d.Link != nil && d.MAVLink == "" {
+			c.Drones[i].MAVLink, d.MAVLink = LinkEndpoint, LinkEndpoint
+		}
 		if d.ID == "" || d.MAVLink == "" {
 			return fmt.Errorf("drones[%d]: id and mavlink are required", i)
 		}
@@ -304,6 +311,9 @@ func (c *Config) Normalize() error {
 				c.Drones[i].Speaker = &SpeakerConfig{API: b.API + "/speaker", Token: b.Token}
 			}
 		}
+		if err := checkLink(d, c.Tokens); err != "" {
+			return fmt.Errorf("drones[%d] %s: %s", i, d.ID, err)
+		}
 		if sp := c.Drones[i].Speaker; sp != nil {
 			if err := checkUpstream(&sp.API, &sp.Token); err != "" {
 				return fmt.Errorf("drones[%d] %s: speaker.%s", i, d.ID, err)
@@ -311,6 +321,29 @@ func (c *Config) Normalize() error {
 		}
 	}
 	return c.AI.normalize(c.RecordingsDir)
+}
+
+// checkLink checks a drone that connects in; it returns what is wrong, or "".
+func checkLink(d DroneConfig, tokens []Token) string {
+	if d.Link == nil {
+		if d.MAVLink == LinkEndpoint {
+			return "mavlink: link needs a link section (token)"
+		}
+		return ""
+	}
+	if d.MAVLink != LinkEndpoint {
+		return "with link, mavlink must be \"link\" or empty"
+	}
+	d.Link.Token = strings.TrimSpace(d.Link.Token)
+	if len(d.Link.Token) < minLinkToken {
+		return fmt.Sprintf("link.token must be at least %d characters (set its environment variable)", minLinkToken)
+	}
+	for _, t := range tokens {
+		if t.Token == d.Link.Token {
+			return "link.token must differ from every API token"
+		}
+	}
+	return ""
 }
 
 // checkUpstream trims an upstream API's URL and token in place and checks

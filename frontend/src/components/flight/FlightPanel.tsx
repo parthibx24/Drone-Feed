@@ -127,7 +127,7 @@ export function FlightPanel({ notify, confirm }: FlightPanelProps) {
   return (
     <div className={styles.panel}>
       {!canOperate && <p className={styles.notice}>View only: an operator login is needed to fly.</p>}
-      {canOperate && !online && anyFlight && <p className={styles.notice}>Drone offline: commands are disabled.</p>}
+      {canOperate && !online && anyFlight && <p className={styles.notice}>{offlineNotice(snapshot?.link_app)}</p>}
       {capabilities?.note && <p className={styles.notice}>{capabilities.note}</p>}
       {capabilities && !anyFlight && !capabilities.note && (
         <p className={styles.notice}>This drone takes no flight commands from the dashboard.</p>
@@ -211,4 +211,11 @@ export function FlightPanel({ notify, confirm }: FlightPanelProps) {
       )}
     </div>
   );
+}
+
+/** Why the drone is offline, when its link says more than "no heartbeat". */
+function offlineNotice(linkApp: boolean | undefined): string {
+  if (linkApp === false) return "Drone offline: the G12 is not connected. Open StarWatch Link on the controller.";
+  if (linkApp === true) return "Drone offline: the G12 is connected but hears no aircraft. Is the drone on and in radio range?";
+  return "Drone offline: commands are disabled.";
 }

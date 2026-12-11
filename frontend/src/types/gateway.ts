@@ -27,6 +27,8 @@ export interface Snapshot {
   name: string;
   online: boolean;
   last_heartbeat_age_s: number | null;
+  /** Only for a drone that connects in through a G12: whether its StarWatch Link app is connected. */
+  link_app?: boolean;
   system_id?: number;
   firmware?: string;
   vehicle_type?: string;

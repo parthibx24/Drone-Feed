@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 	"sync"
 	"time"
 
@@ -30,17 +31,18 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger, report func(Status))
 	go func() { defer wg.Done(); r.run(ctx) }()
 
 	var gimbalErr string
-	var gimbalUp func() bool
+	var cam *cameraProbe
 	if cfg.GimbalHost != "" {
-		b, err := startBridge(&cfg, log.With("part", "gimbal"))
+		b, g, err := startBridge(&cfg, log.With("part", "gimbal"))
 		if err != nil {
 			// The link is worth more than the gimbal: carry on without it.
 			log.Error("gimbal bridge not started", "err", err)
 			gimbalErr = err.Error()
 		} else {
-			wg.Add(1)
+			wg.Add(2)
 			go func() { defer wg.Done(); _ = b.Run(ctx) }()
-			gimbalUp = func() bool { return r.peerOpen(roleBridge) }
+			cam = &cameraProbe{client: g, host: cfg.GimbalHost, log: log.With("part", "gimbal")}
+			go func() { defer wg.Done(); cam.run(ctx) }()
 		}
 	}
 
@@ -69,8 +71,8 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger, report func(Status))
 			r.fill(&s, now)
 			if cfg.GimbalHost != "" {
 				s.Gimbal = &PeerStatus{Error: gimbalErr}
-				if gimbalUp != nil {
-					s.Gimbal.Connected = gimbalUp()
+				if cam != nil {
+					s.Gimbal.Connected, s.Gimbal.Error = cam.state(now)
 				}
 			}
 			for _, rl := range relays {
@@ -83,20 +85,20 @@ func Run(ctx context.Context, cfg Config, log *slog.Logger, report func(Status))
 
 // startBridge runs star9's gimbal bridge in-process: the C12 appears on the
 // MAVLink network as camera 100 and gimbal 154, as it does on star9.
-func startBridge(cfg *Config, log *slog.Logger) (*bridge.Bridge, error) {
+func startBridge(cfg *Config, log *slog.Logger) (*bridge.Bridge, *skydroid.Client, error) {
 	enc, err := skydroid.ParseSpeedEncoding(cfg.SpeedEncoding)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	g, err := skydroid.Dial(cfg.GimbalHost, cfg.GimbalPort, cfg.GimbalLocalPort, enc)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	var streams []bridge.Stream
 	for _, s := range cfg.Streams {
 		streams = append(streams, bridge.Stream{Name: s.Name, URI: s.Source, Thermal: s.Name == "thermal"})
 	}
-	return bridge.New(bridge.Config{
+	b, err := bridge.New(bridge.Config{
 		Endpoint:     gomavlib.EndpointUDPServer{Address: fmt.Sprintf("127.0.0.1:%d", cfg.BridgePort)},
 		Gimbal:       g,
 		MotionRateHz: 10,
@@ -105,4 +107,58 @@ func startBridge(cfg *Config, log *slog.Logger) (*bridge.Bridge, error) {
 		Streams:      streams,
 		Log:          log,
 	})
+	if err != nil {
+		g.Close()
+		return nil, nil, err
+	}
+	return b, g, nil
+}
+
+// cameraProbe asks the C12 for its firmware version every few seconds:
+// the gimbal counts as connected only while the camera answers. The bridge
+// itself only sends, so it cannot tell a C12 that is off from one that is on.
+type cameraProbe struct {
+	client *skydroid.Client
+	host   string
+	log    *slog.Logger
+
+	mu      sync.Mutex
+	lastOK  time.Time
+	version string
+}
+
+const (
+	probeEvery   = 3 * time.Second
+	probeTimeout = time.Second
+	probeStale   = 10 * time.Second
+)
+
+func (p *cameraProbe) run(ctx context.Context) {
+	t := time.NewTicker(probeEvery)
+	defer t.Stop()
+	for {
+		reply, err := p.client.Query(p.client.VersionQuery(), probeTimeout)
+		p.mu.Lock()
+		if err == nil {
+			if p.lastOK.IsZero() || time.Since(p.lastOK) > probeStale {
+				p.log.Info("C12 answering", "reply", strings.TrimSpace(reply))
+			}
+			p.lastOK, p.version = time.Now(), strings.TrimSpace(reply)
+		}
+		p.mu.Unlock()
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
+}
+
+func (p *cameraProbe) state(now time.Time) (bool, string) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.lastOK.IsZero() && now.Sub(p.lastOK) < probeStale {
+		return true, ""
+	}
+	return false, "no reply from the C12 at " + p.host
 }

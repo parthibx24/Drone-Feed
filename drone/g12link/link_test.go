@@ -205,9 +205,13 @@ func newFakeC12(t *testing.T) *fakeC12 {
 	go func() {
 		buf := make([]byte, 2048)
 		for {
-			n, _, err := conn.ReadFromUDP(buf)
+			n, from, err := conn.ReadFromUDP(buf)
 			if err != nil {
 				return
+			}
+			if strings.HasPrefix(string(buf[:n]), "#TPUD2rVER") { // version query: answer as the C12 does
+				_, _ = conn.WriteToUDP([]byte("#TPUD2rVER00V1.0.0"), from)
+				continue
 			}
 			f.mu.Lock()
 			f.pkts = append(f.pkts, string(buf[:n]))

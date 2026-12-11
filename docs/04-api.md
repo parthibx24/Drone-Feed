@@ -262,6 +262,17 @@ Each command is audited with its kind (`msg="aircraft command" kind=...`) as wel
 | GET / HEAD | `/recordings/download/{path}` | V | The file, with range requests (the browser's player seeks with them) |
 | DELETE | `/recordings/{path}` | O | 409 while that file is still recording |
 
+## Drone link
+
+For a drone that connects in (`drones[].link`, [11-g12-link.md](11-g12-link.md)). These routes take only the drone's link token as `Authorization: Bearer`; user logins and API tokens get 401, as do an unknown drone and a wrong token.
+
+| Method | Path | Notes |
+|---|---|---|
+| GET | `/link/{id}/mavlink` | WebSocket, binary messages: the drone's MAVLink stream. A new connection replaces the previous one. |
+| GET | `/link/{id}/video` | WebSocket, binary messages: one TCP connection to `link.video` (mediamtx), for RTSP publishing. 404 without `link.video`, 502 if the video server is unreachable. |
+
+The telemetry snapshot of such a drone has `link_app`: whether its app is connected.
+
 ## Raw command (disabled by default)
 
 | Method | Path | Role | Body |

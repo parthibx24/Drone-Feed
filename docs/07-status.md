@@ -128,3 +128,18 @@ Not yet verified:
 - The detector's worker restart on a real lens change (its unit tests pass, 2026-11-24).
 
 Where it runs (decided 2026-11-24): star9's server keeps StarWatch's drones only, and DJI aircraft run in instances of their own from Mavic-3t-System, first SMP's ([10-drone-types.md](10-drone-types.md#where-dji-aircraft-run)). The SMP configuration was run locally with the real dji-bridge binary and no RC. It loads; the aircraft is `dji`, with no modes and no parameters (409); AI is on; and the dashboard says "No remote controller is connected" until an RC links.
+
+## Drones flown with a Skydroid G12 (branch `feature/g12-link`, 2026-12-11, not deployed)
+
+An ArduPilot drone with a C12, flown with a Skydroid G12, joins the dashboard through the G12's own internet: StarWatch Link (Android, own repository) runs `g12-link`, which routes MAVLink, runs star9's gimbal bridge and relays the C12's video to the gateway's new link endpoint over WSS. Explanation: [11-g12-link.md](11-g12-link.md). Its own instance: [`deploy/g12`](../deploy/g12/).
+
+Done and verified without hardware:
+
+- gateway link endpoint (MAVLink and video WebSockets, per-drone token), `link_app` in telemetry, the Flight panel's offline reason;
+- `drone/g12link` and `drone/cmd/g12-link`; builds for android/arm64 without cgo (about 10 MB);
+- end-to-end test: simulated autopilot on the radio's UDP ports → g12-link → gateway → API, gimbal packets at a fake C12, video at an RTSP ingest, wrong and user tokens refused. All Go tests pass.
+
+Not verified:
+
+- on a real G12 (radio ports 14551/14552, the C12 through the G12, background limits), against the real mediamtx, and the bitrate over 4G;
+- the instance is not deployed; it needs TCP+UDP 8557 forwarded for WebRTC.

@@ -114,6 +114,8 @@ ArduPilot applies these rates to the serial port the Pi uses, so every consumer 
 | `drones[].bridge.token` | (required with `api`) | Sent upstream as `Authorization: Bearer`; use `${VAR}` (dji-bridge's `api.token`). Browsers never see it. |
 | `drones[].speaker.api` | `{bridge.api}/speaker` | A loudspeaker MAVLink can't reach: the base URL of its speaker API, which the gateway proxies the dashboard's Speaker tab to. Only needed without a `bridge`, or to point the speaker elsewhere. No `speaker` and no `bridge` = no Speaker tab. |
 | `drones[].speaker.token` | (required with `api`) | Sent upstream as `Authorization: Bearer`; use `${VAR}` (dji-bridge's `api.token`). Browsers never see it. |
+| `drones[].link.token` | none | Makes the drone one that **connects in** (a Skydroid G12 running StarWatch Link): its own token, at least 24 characters, different from every API token; use `${VAR}`. `mavlink` is then implied as `link`. See [11-g12-link.md](11-g12-link.md). |
+| `drones[].link.video` | none | TCP address of the RTSP server the app publishes the camera to through the link (`mediamtx:8554`). None = no video over the link. |
 
 ### From `speaker` to `bridge`
 
@@ -138,6 +140,7 @@ Endpoint syntax for `drones[].mavlink`:
 | `tcp:HOST:PORT` | For example the router's TCP 14551; reconnects automatically |
 | `udp-server:ADDR:PORT`, `tcp-server:ADDR:PORT` | The drone connects in |
 | `serial:DEVICE:BAUD` | A directly attached flight controller |
+| `link` | The drone connects in over the gateway's link WebSocket (needs `link.token`; implied when `link` is set) |
 
 ## Logs
 

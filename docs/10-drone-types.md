@@ -57,6 +57,7 @@ For DJI, Arm reads **Take control**: dji-bridge asks the pilot on the remote con
 | ArduPilot | `id`, `name`, `mavlink`, `stream_prefix`, as for star9 | mavlink-router (+ gimbal-bridge) on the Pi ([05-deployment.md](05-deployment.md)); a unique `MAV_SYSID` |
 | DJI through dji-bridge | as above, `mavlink: tcp:<dji-bridge>:<port>` and `bridge: {api, token}` | dji-bridge in the same stack ([below](#where-dji-aircraft-run)) |
 | Other MAVLink | as above, plus `autopilot: mavlink` | test each command before enabling it under `features.enable` |
+| ArduPilot flown with a Skydroid G12 | `id`, `name`, `stream_prefix` and `link: {token, video}`, no `mavlink` | StarWatch Link on the G12 ([11-g12-link.md](11-g12-link.md)); profile `ardupilot`, as star9 |
 
 ## Where DJI aircraft run
 
@@ -67,6 +68,7 @@ The code lets one dashboard hold every kind of drone. In practice each owner get
 | star9's central server | StarWatch's ArduPilot drones only | [`deploy/dokploy`](../deploy/dokploy/) here |
 | Mavic 3T instance | that owner's Mavic 3T | Mavic-3t-System: `docker-compose.yml`, `deploy/dokploy/` |
 | SMP instance | SMP's DJI aircraft (Mavic 3T; other DJI models once tested), with AI detection | Mavic-3t-System: `docker-compose.smp.yml`, `deploy/smp/` |
+| G12 instance | an owner's ArduPilot drones flown with a Skydroid G12 | [`deploy/g12`](../deploy/g12/) here |
 
 A DJI instance runs dji-bridge, mediamtx, go2rtc, this dashboard and, for SMP, the detector in one stack. The gateway reaches dji-bridge by name (`tcp:dji-bridge:5760`), so MAVLink is never published. The compose file builds the dashboard from a pinned commit of this repository.
 

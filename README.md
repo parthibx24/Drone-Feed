@@ -25,7 +25,7 @@ Explanation is in [`docs/`](docs/); everything else is code or configuration.
 | [08-frontend](docs/08-frontend.md) | Pages, roles in the UI, how the UI talks to the server |
 | [09-ai](docs/09-ai.md) | AI detection: detector, events, alerts, follow |
 | [10-drone-types](docs/10-drone-types.md) | ArduPilot drones, DJI aircraft and other autopilots in one dashboard: profiles, capabilities, adding a drone |
-| [11-g12-link](docs/11-g12-link.md) | Drones flown with a Skydroid G12: StarWatch Link on the controller, the gateway's link endpoint |
+| [11-link-endpoint](docs/11-link-endpoint.md) | Drones that connect in, such as those flown with a Skydroid G12 (the G12 app and its instance: repository G12-App) |
 
 ## Quick start (no drone needed)
 

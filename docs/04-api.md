@@ -264,7 +264,7 @@ Each command is audited with its kind (`msg="aircraft command" kind=...`) as wel
 
 ## Drone link
 
-For a drone that connects in (`drones[].link`, [11-g12-link.md](11-g12-link.md)). These routes take only the drone's link token as `Authorization: Bearer`; user logins and API tokens get 401, as do an unknown drone and a wrong token.
+For a drone that connects in (`drones[].link`, [11-link-endpoint.md](11-link-endpoint.md)). These routes take only the drone's link token as `Authorization: Bearer`; user logins and API tokens get 401, as do an unknown drone and a wrong token.
 
 | Method | Path | Notes |
 |---|---|---|
